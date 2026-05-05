@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KEEP Simulator — Nowon Baseline</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header>
+    <h1>KEEP Simulator <span class="badge">Existing Operation · Baseline</span></h1>
+    <div class="store-sub">MUSINSA STANDARD · Nowon (무신사스탠다드 노원점) — Friday 13:00–15:00 · Low Traffic</div>
+  </header>
+
+  <!-- Baseline summary panel -->
+  <section class="baseline-summary">
+    <div class="bs-header">
+      Observation Baseline
+      <span class="traffic-low">Low Traffic</span>
+    </div>
+    <div id="bs-grid" class="bs-grid"></div>
+    <div id="bs-note" class="bs-note"></div>
+  </section>
+
+  <!-- Controls -->
+  <section class="controls">
+    <button id="btn-start">▶ Start</button>
+    <button id="btn-pause" disabled>⏸ Pause</button>
+    <button id="btn-reset">↺ Reset</button>
+    <label>Speed:
+      <select id="speed-select">
+        <option value="15">15×</option>
+        <option value="30">30×</option>
+        <option value="60" selected>60×</option>
+        <option value="120">120×</option>
+        <option value="300">300×</option>
+      </select>
+    </label>
+    <span class="sim-clock">
+      <strong id="sim-time">13:00</strong>
+      <span id="sim-period" class="period-label"></span>
+      <span id="sim-mult" class="mult-label">—</span>
+    </span>
+  </section>
+
+  <!-- Metrics grid -->
+  <section class="metrics-grid">
+    <div class="metric-card">
+      <span class="mlabel">Entered</span>
+      <span class="mval" id="m-entered">0</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">In Store</span>
+      <span class="mval" id="m-in-store">0</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">Fitting Attempts</span>
+      <span class="mval" id="m-fit-attempts">0</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">Active Fitting</span>
+      <span class="mval" id="m-fit-active">0</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">Fitting Queue</span>
+      <span class="mval" id="m-fit-queue">0</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">Fitting Done</span>
+      <span class="mval" id="m-fit-done">0</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">Abandoned</span>
+      <span class="mval" id="m-abandoned">0</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">Avg Wait (min)</span>
+      <span class="mval" id="m-avg-wait">—</span>
+    </div>
+    <div class="metric-card">
+      <span class="mlabel">Exited</span>
+      <span class="mval" id="m-exited">0</span>
+    </div>
+    <!-- Staff interruption metrics -->
+    <div class="metric-card metric-staff">
+      <span class="mlabel">Staff Requests</span>
+      <span class="mval" id="m-staff-req">0</span>
+    </div>
+    <div class="metric-card metric-staff">
+      <span class="mlabel">Staff Resolved</span>
+      <span class="mval" id="m-staff-done">0</span>
+    </div>
+    <div class="metric-card metric-staff metric-alert">
+      <span class="mlabel">Unresolved</span>
+      <span class="mval" id="m-staff-unres">0</span>
+    </div>
+  </section>
+
+  <!-- Floor view: 2D spatial map -->
+  <section class="floor-view">
+    <div class="floor-header">
+      Floor Map — MUSINSA STANDARD Nowon (Field-Observation + Approximated Layout)
+      <span class="floor-legend">
+        <span class="leg-item"><span class="leg-dot dot-browse"></span>Browsing</span>
+        <span class="leg-item"><span class="leg-dot dot-staff-wait"></span>Needs Staff</span>
+        <span class="leg-item"><span class="leg-dot dot-fit-queue"></span>Fitting Queue</span>
+        <span class="leg-item"><span class="leg-dot dot-checkout"></span>Checkout</span>
+        <span class="leg-item"><span class="leg-dot dot-staff dot-staff-idle"></span>Staff Idle</span>
+        <span class="leg-item"><span class="leg-dot dot-staff dot-staff-assisting"></span>Staff Busy</span>
+      </span>
+    </div>
+    <div class="store-map-scroll">
+      <div id="store-map" class="store-map">
+        <!-- zones injected by _buildStoreMap() in nowon-ui.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- Event log -->
+  <section class="log-section">
+    <div class="log-header">Event Log</div>
+    <div id="event-log" class="event-log"></div>
+  </section>
+
+  <!-- Script load order: config → entities → metrics → simulation → ui -->
+  <script src="js/nowon-config.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/metrics.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/nowon-ui.js"></script>
+
+</body>
+</html>

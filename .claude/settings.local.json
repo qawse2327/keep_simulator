@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"C:\\\\keep_simulator\" -Recurse -Force)",
+      "Bash(Select-Object FullName, PSIsContainer)",
+      "Bash(Sort-Object FullName)",
+      "Bash(Get-ChildItem -Path C:\\\\keep_simulator -Recurse -File)",
+      "Bash(Select-Object FullName)",
+      "Bash(pip show *)",
+      "Bash(pip index *)",
+      "Bash(python -c \"import simpy; print\\(simpy.__version__\\)\")",
+      "Bash(python -m pip install simpy --dry-run)",
+      "WebSearch"
+    ]
+  }
+}

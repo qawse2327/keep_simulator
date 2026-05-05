@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KEEP 시뮬레이터 — 기준 모드</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="app-header-title">
+      <h1>KEEP 시뮬레이터 <span class="badge" id="mode-badge">아날로그 모드</span></h1>
+      <div class="store-sub">무신사스탠다드 · 롯데월드몰 잠실점</div>
+    </div>
+    <span class="sim-clock">
+      <span id="sim-date" class="sim-date">—</span>
+      <strong id="sim-time">10:30</strong>
+      <span id="sim-period" class="period-label"></span>
+      <span id="sim-mult" class="mult-label">—</span>
+    </span>
+  </header>
+
+  <div class="app-layout">
+
+    <!-- ── Left panel: Controls + Settings ── -->
+    <aside class="panel-left">
+
+      <section class="mode-toggle">
+        <button id="btn-mode-analog" class="mode-btn analog-active">아날로그 모드</button>
+        <button id="btn-mode-keep"   class="mode-btn">KEEP 지원 모드</button>
+        <span class="mode-hint">모드 전환 시 자동 초기화됩니다</span>
+      </section>
+
+      <section class="controls">
+        <button id="btn-start">▶ 시작</button>
+        <button id="btn-pause" disabled>⏸ 일시정지</button>
+        <button id="btn-reset">↺ 초기화</button>
+        <label>속도:
+          <select id="speed-select">
+            <option value="2" selected>2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+            <option value="16">16×</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="vars-panel">
+
+        <div class="vars-section-header">기본 설정</div>
+        <div class="vars-grid">
+          <div class="var-item">
+            <span class="var-label">날짜</span>
+            <input class="var-input" id="v-date" type="date">
+          </div>
+          <div class="var-item">
+            <span class="var-label">시작 시간</span>
+            <input class="var-input" id="v-start-time" type="time">
+          </div>
+          <div class="var-item">
+            <span class="var-label">종료 시간</span>
+            <input class="var-input" id="v-end-time" type="time">
+          </div>
+          <div class="var-item">
+            <span class="var-label">시간당 고객 수</span>
+            <input class="var-input" id="v-arrival" type="number" min="1" max="200" step="1">
+          </div>
+          <div class="var-item">
+            <span class="var-label">직원 수 *</span>
+            <input class="var-input" id="v-staff-count" type="number" min="1" max="20" step="1">
+          </div>
+          <div class="var-item">
+            <span class="var-label">피팅룸 수 *</span>
+            <input class="var-input" id="v-rooms" type="number" min="1" max="20" step="1">
+          </div>
+          <div class="var-item">
+            <span class="var-label">피팅 시도 비율</span>
+            <input class="var-input" id="v-fit-prob" type="number" min="0" max="1" step="0.05">
+          </div>
+          <div class="var-item">
+            <span class="var-label">직원 요청 발생률</span>
+            <input class="var-input" id="v-staff-prob" type="number" min="0" max="1" step="0.05">
+          </div>
+          <div class="var-item">
+            <span class="var-label">대기 포기 시간 (분)</span>
+            <input class="var-input" id="v-abandon" type="number" min="1" max="60" step="1">
+          </div>
+          <div class="var-item var-item-key">
+            <span class="var-label">요청→직원 확인 (분)</span>
+            <input class="var-input var-input-key" id="v-seen-time" type="number" min="0" max="30" step="0.5">
+          </div>
+          <div class="var-item var-item-key">
+            <span class="var-label">직원 확인→준비 완료 (분)</span>
+            <input class="var-input var-input-key" id="v-ready-time" type="number" min="0" max="30" step="0.5">
+          </div>
+        </div>
+
+        <div class="vars-section-header vars-toggle" id="toggle-advanced">고급 설정 ▸</div>
+        <div class="vars-grid" id="advanced-grid" style="display:none">
+          <div class="var-item">
+            <span class="var-label">KEEP 태그 호출률</span>
+            <input class="var-input" id="v-tag-rate" type="number" min="0" max="1" step="0.05">
+          </div>
+          <div class="var-item">
+            <span class="var-label">미처리 이탈 확률</span>
+            <input class="var-input" id="v-unres-abandon" type="number" min="0" max="1" step="0.05">
+          </div>
+          <div class="var-item">
+            <span class="var-label">둘러보기 이탈률 (분당)</span>
+            <input class="var-input" id="v-browse-exit" type="number" min="0" max="0.5" step="0.005">
+          </div>
+          <div class="var-item var-inactive">
+            <span class="var-label">추가 요청 발생률 <span class="tag-inactive">미연동</span></span>
+            <input class="var-input" id="v-extra-req" type="number" min="0" max="1" step="0.05" disabled>
+          </div>
+          <div class="var-item var-inactive">
+            <span class="var-label">요청 후 포기 한계 (분) <span class="tag-inactive">미연동</span></span>
+            <input class="var-input" id="v-post-thresh" type="number" min="0" max="30" step="1" disabled>
+          </div>
+          <div class="var-item var-inactive">
+            <span class="var-label">요청 후 이탈 확률 <span class="tag-inactive">미연동</span></span>
+            <input class="var-input" id="v-post-rate" type="number" min="0" max="1" step="0.05" disabled>
+          </div>
+        </div>
+
+        <div class="vars-note">* 표시 변수는 초기화 후 적용됩니다</div>
+      </section>
+
+    </aside>
+
+    <!-- ── Center: Store map ── -->
+    <main class="panel-center">
+      <section class="floor-view">
+        <div class="floor-header">
+          <span>매장 평면도 — B1F (단순화 레이아웃)</span>
+          <button id="btn-3d" class="btn-3d">3D 보기</button>
+          <span class="floor-legend">
+            <span class="leg-item"><span class="leg-dot agent-browse"></span>둘러보기</span>
+            <span class="leg-item"><span class="leg-dot agent-staff-wait"></span>직원 요청</span>
+            <span class="leg-item"><span class="leg-dot agent-fit-queue"></span>피팅 대기</span>
+            <span class="leg-item"><span class="leg-dot agent-checkout"></span>계산 중</span>
+            <span class="leg-item"><span class="leg-dot leg-staff leg-staff-idle"></span>직원 대기</span>
+            <span class="leg-item"><span class="leg-dot leg-staff leg-staff-assisting"></span>직원 응대</span>
+          </span>
+        </div>
+        <div class="store-map-scroll">
+          <div id="store-map" class="store-map">
+            <!-- zones + #agent-layer injected by _buildStoreMap() in ui.js -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ── Right panel: Metrics + Log ── -->
+    <aside class="panel-right">
+
+      <section class="compare-section">
+        <div class="compare-header">핵심 비교 지표</div>
+        <div class="compare-grid">
+          <div class="cm-card">
+            <span class="cm-label">요청→직원 확인 (분)</span>
+            <span class="cm-val" id="cm-seen-time">—</span>
+          </div>
+          <div class="cm-card">
+            <span class="cm-label">직원 확인→완료 (분)</span>
+            <span class="cm-val" id="cm-ready-time">—</span>
+          </div>
+          <div class="cm-card">
+            <span class="cm-label">총 응대 시간 (분)</span>
+            <span class="cm-val" id="cm-total-time">—</span>
+          </div>
+          <div class="cm-card cm-live">
+            <span class="cm-label">평균 피팅 대기 (분)</span>
+            <span class="cm-val" id="cm-avg-wait">—</span>
+          </div>
+          <div class="cm-card cm-live">
+            <span class="cm-label">이탈률</span>
+            <span class="cm-val" id="cm-abandon-rate">—</span>
+          </div>
+          <div class="cm-card cm-live cm-alert">
+            <span class="cm-label">미처리 호출 수</span>
+            <span class="cm-val" id="cm-unresolved">0</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="metrics-grid">
+        <div class="metric-card">
+          <span class="mlabel">입장</span>
+          <span class="mval" id="m-entered">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">매장 내</span>
+          <span class="mval" id="m-in-store">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">피팅 시도</span>
+          <span class="mval" id="m-fit-attempts">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">피팅 중</span>
+          <span class="mval" id="m-fit-active">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">피팅 대기</span>
+          <span class="mval" id="m-fit-queue">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">피팅 완료</span>
+          <span class="mval" id="m-fit-done">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">이탈</span>
+          <span class="mval" id="m-abandoned">0</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">평균 대기(분)</span>
+          <span class="mval" id="m-avg-wait">—</span>
+        </div>
+        <div class="metric-card">
+          <span class="mlabel">퇴장</span>
+          <span class="mval" id="m-exited">0</span>
+        </div>
+        <div class="metric-card metric-staff">
+          <span class="mlabel">직원 호출</span>
+          <span class="mval" id="m-staff-req">0</span>
+        </div>
+        <div class="metric-card metric-staff">
+          <span class="mlabel">호출 처리</span>
+          <span class="mval" id="m-staff-done">0</span>
+        </div>
+        <div class="metric-card metric-staff metric-alert">
+          <span class="mlabel">미처리</span>
+          <span class="mval" id="m-staff-unres">0</span>
+        </div>
+      </section>
+
+      <section class="log-section">
+        <div class="log-header">이벤트 로그</div>
+        <div id="event-log" class="event-log"></div>
+      </section>
+
+    </aside>
+
+  </div>
+
+  <!-- Script load order: config → entities → metrics → simulation → ui -->
+  <script src="js/config.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/metrics.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/ui.js"></script>
+
+</body>
+</html>
