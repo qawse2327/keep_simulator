@@ -10,7 +10,8 @@
       "Bash(pip index *)",
       "Bash(python -c \"import simpy; print\\(simpy.__version__\\)\")",
       "Bash(python -m pip install simpy --dry-run)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(node *)"
     ]
   }
 }

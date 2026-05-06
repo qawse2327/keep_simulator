@@ -141,6 +141,168 @@ function _buildStoreMap() {
     zoneDiv.appendChild(dotsDiv);
     mapEl.appendChild(zoneDiv);
   }
+
+  // Absolute overlay — agent dots are positioned here
+  const agentLayer = document.createElement('div');
+  agentLayer.id = 'agent-layer';
+  mapEl.appendChild(agentLayer);
+
+  _startAgentRAF();
+}
+
+// ---- Agent movement layer ----------------------------------
+
+// key → { el, x, y, tx, ty }
+const _agentStates     = new Map();
+// key → timeout id (fade-out timer)
+const _agentExitTimers = new Map();
+
+function _agentKey(type, id) { return type + '_' + id; }
+
+// Quasi-random but deterministic scatter within a zone (golden-ratio sequence)
+function _stableZonePos(zoneId, entityId) {
+  const z = STORE_LAYOUT.zones.find(z => z.id === zoneId);
+  if (!z) return null;
+  const phi = 0.618033988749895;
+  const u   = (entityId * phi)       % 1;
+  const v   = (entityId * phi * 2.0 + 0.3) % 1;
+  const padX = 14, padY = 24;
+  const iw   = Math.max(0, z.width  - padX * 2);
+  const ih   = Math.max(0, z.height - padY * 2);
+  return { x: z.x + padX + u * iw, y: z.y + padY + v * ih };
+}
+
+function _customerAgentClass(c) {
+  if (c.staffWaiting)                          return 'agent agent-customer agent-staff-wait';
+  if (c.state === CustomerState.FITTING_QUEUE) return 'agent agent-customer agent-fit-queue';
+  if (c.state === CustomerState.FITTING)       return 'agent agent-customer agent-fitting';
+  if (c.state === CustomerState.CHECKOUT)      return 'agent agent-customer agent-checkout';
+  return 'agent agent-customer agent-browse';
+}
+
+function _staffAgentClass(s) {
+  if (s.state === StaffState.AT_CASHIER) return 'agent agent-staff agent-staff-cashier';
+  if (s.state === StaffState.ASSISTING)  return 'agent agent-staff agent-staff-assisting';
+  return 'agent agent-staff agent-staff-idle';
+}
+
+function _clearAllAgents() {
+  for (const a of _agentStates.values())    a.el.remove();
+  for (const t of _agentExitTimers.values()) clearTimeout(t);
+  _agentStates.clear();
+  _agentExitTimers.clear();
+}
+
+// Continuous RAF loop — lerps every agent 2% toward its target per frame.
+// At 60 fps a 300 px journey takes ~2.5 s, clearly visible.
+let _rafStarted = false;
+function _startAgentRAF() {
+  if (_rafStarted) return;
+  _rafStarted = true;
+  function loop() {
+    for (const a of _agentStates.values()) {
+      const dx = a.tx - a.x;
+      const dy = a.ty - a.y;
+      if (Math.abs(dx) > 0.3 || Math.abs(dy) > 0.3) {
+        a.x += dx * 0.02;
+        a.y += dy * 0.02;
+        a.el.style.left = Math.round(a.x) + 'px';
+        a.el.style.top  = Math.round(a.y) + 'px';
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+
+// Create or update a visible agent; spawns customers at entrance for entry animation
+function _upsertAgent(key, entityId, layer, zoneId, cls, title) {
+  const pos = _stableZonePos(zoneId, entityId);
+  if (!pos) return;
+
+  if (_agentExitTimers.has(key)) {
+    clearTimeout(_agentExitTimers.get(key));
+    _agentExitTimers.delete(key);
+  }
+
+  let a = _agentStates.get(key);
+  if (!a) {
+    // Customers spawn at entrance and walk to their first zone (visible entry animation)
+    const spawnPos = key.startsWith('c_')
+      ? (_stableZonePos('entrance', entityId) || pos)
+      : pos;
+
+    const agentEl = document.createElement('div');
+    // Label: C1…Cn for customers, S1…Sn for staff
+    agentEl.textContent = key.startsWith('c_') ? 'C' + entityId : 'S' + entityId;
+    agentEl.style.left  = Math.round(spawnPos.x) + 'px';
+    agentEl.style.top   = Math.round(spawnPos.y) + 'px';
+    // Set class BEFORE appending so the browser records opacity:0 as the start state.
+    // Then on the next rAF we flip to agent-visible, triggering the CSS fade-in.
+    agentEl.className = cls;
+    layer.appendChild(agentEl);
+    requestAnimationFrame(() => agentEl.classList.add('agent-visible'));
+
+    a = { el: agentEl, x: spawnPos.x, y: spawnPos.y, tx: pos.x, ty: pos.y };
+    _agentStates.set(key, a);
+  } else {
+    // Update class (color/state change) without touching textContent or position
+    a.el.className = cls + ' agent-visible';
+  }
+
+  a.el.title = title;
+  a.tx = pos.x;
+  a.ty = pos.y;
+}
+
+// Begin opacity fade-out, then remove element and state entry
+function _fadeOutAgent(key) {
+  const a = _agentStates.get(key);
+  if (!a || _agentExitTimers.has(key)) return;
+  a.el.classList.remove('agent-visible');
+  a.el.classList.add('agent-exiting');
+  const timer = setTimeout(() => {
+    const ag = _agentStates.get(key);
+    if (ag) { ag.el.remove(); _agentStates.delete(key); }
+    _agentExitTimers.delete(key);
+  }, 600);
+  _agentExitTimers.set(key, timer);
+}
+
+function _renderAgents(simulation) {
+  const layer = document.getElementById('agent-layer');
+  if (!layer) return;
+
+  const activeSeen = new Set();
+
+  for (const c of simulation.customers) {
+    const key = _agentKey('c', c.id);
+    if (c.state === CustomerState.EXITED || c.state === CustomerState.ABANDONED) {
+      _fadeOutAgent(key);
+    } else {
+      const zoneId = _customerZone(c);
+      if (zoneId) {
+        activeSeen.add(key);
+        _upsertAgent(key, c.id, layer, zoneId, _customerAgentClass(c),
+          `#${c.id} ${c.staffWaiting ? '[직원 요청 중]' : '[' + c.state + ']'}`);
+      }
+    }
+  }
+
+  for (const s of simulation.staff) {
+    const key = _agentKey('s', s.id);
+    activeSeen.add(key);
+    _upsertAgent(key, s.id, layer, _staffZone(s), _staffAgentClass(s),
+      `직원 #${s.id} [${s.state}]`);
+  }
+
+  // Orphan cleanup after reset (IDs restart from 0, old keys won't be in activeSeen)
+  for (const [key, a] of _agentStates) {
+    if (!activeSeen.has(key) && !_agentExitTimers.has(key)) {
+      a.el.remove();
+      _agentStates.delete(key);
+    }
+  }
 }
 
 // ---- Zone mapping: state → zone id -------------------------
@@ -172,72 +334,15 @@ function _staffZone(s) {
   return IDLE_STAFF_ZONES[s.id % IDLE_STAFF_ZONES.length];
 }
 
-// ---- Dot rendering helpers ---------------------------------
-
-const DOT_MAX = 24;
-
-function _dot(cls, title) {
-  return `<div class="${cls}" title="${title}"></div>`;
-}
-
-function _customerDotClass(c) {
-  if (c.staffWaiting)                           return 'dot dot-staff-wait';
-  if (c.state === CustomerState.FITTING_QUEUE)  return 'dot dot-fit-queue';
-  if (c.state === CustomerState.CHECKOUT)       return 'dot dot-checkout';
-  return 'dot dot-browse'; // ENTERING or BROWSING
-}
-
-function _staffDotClass(s) {
-  if (s.state === StaffState.AT_CASHIER)  return 'dot dot-staff dot-staff-cashier';
-  if (s.state === StaffState.ASSISTING)   return 'dot dot-staff dot-staff-assisting';
-  return 'dot dot-staff dot-staff-idle';
-}
-
 // ---- Store map: render (every tick) -----------------------
 
 function _renderStoreMap(simulation) {
-  // Bucket customers and staff into zones
-  const custByZone  = {};
-  const staffByZone = {};
-  for (const z of STORE_LAYOUT.zones) {
-    custByZone[z.id]  = [];
-    staffByZone[z.id] = [];
-  }
-
-  for (const c of simulation.customers) {
-    if (c.state === CustomerState.EXITED || c.state === CustomerState.ABANDONED) continue;
-    const zid = _customerZone(c);
-    if (zid && custByZone[zid]) custByZone[zid].push(c);
-  }
-  for (const s of simulation.staff) {
-    const zid = _staffZone(s);
-    if (zid && staffByZone[zid]) staffByZone[zid].push(s);
-  }
-
-  // Update each zone's dot container
-  for (const z of STORE_LAYOUT.zones) {
-    const dotsEl = el(`map-dots-${z.id}`);
-    if (!dotsEl) continue;
-
-    if (z.id === 'fitting_rooms') {
-      // Show the numbered fitting room cells (green = free, red = occupied)
-      dotsEl.innerHTML = simulation.fittingRooms.map(r =>
-        `<div class="fr-cell ${r.isAvailable ? 'fr-free' : 'fr-occ'}" title="피팅룸 #${r.id} — ${r.isAvailable ? '비어있음' : '사용 중'}">${r.id}</div>`
-      ).join('');
-    } else {
-      // Staff dots first (so they appear beneath customer dots visually)
-      const sDots = staffByZone[z.id].map(s =>
-        _dot(_staffDotClass(s), `직원 #${s.id} [${s.state}]`)
-      );
-      const cDots = custByZone[z.id].map(c =>
-        _dot(_customerDotClass(c), `#${c.id} ${c.staffWaiting ? '[직원 요청 중]' : '[' + c.state + ']'}`)
-      );
-      const all   = [...sDots, ...cDots];
-      const shown = all.slice(0, DOT_MAX);
-      const over  = all.length - shown.length;
-      dotsEl.innerHTML = shown.join('') + (over > 0 ? `<span class="dot-overflow">+${over}</span>` : '');
-    }
-  }
+  // Only update fitting-room status cells; all entity movement is in _renderAgents
+  const dotsEl = el('map-dots-fitting_rooms');
+  if (!dotsEl) return;
+  dotsEl.innerHTML = simulation.fittingRooms.map(r =>
+    `<div class="fr-cell ${r.isAvailable ? 'fr-free' : 'fr-occ'}" title="피팅룸 #${r.id} — ${r.isAvailable ? '비어있음' : '사용 중'}">${r.id}</div>`
+  ).join('');
 }
 
 // ---- Metrics panel -----------------------------------------
@@ -288,10 +393,12 @@ function _renderCompareMetrics(snap) {
 // ---- Main update hook (every tick) -------------------------
 
 function onSimUpdate(simulation) {
+  if (simulation.simTime === 0) _clearAllAgents();
   const snap = simulation.metrics.snapshot(simulation);
   _renderMetrics(snap, simulation);
   _renderCompareMetrics(snap);
   _renderStoreMap(simulation);
+  _renderAgents(simulation);
   _renderLog(simulation.metrics.eventLog);
 }
 
@@ -304,6 +411,15 @@ document.addEventListener('DOMContentLoaded', () => {
   _wireVarInputs();
   el('btn-mode-analog').addEventListener('click', () => _applyPreset('analog'));
   el('btn-mode-keep').addEventListener('click',   () => _applyPreset('keep_assisted'));
+
+  // 3D map toggle (visual only)
+  el('btn-3d').addEventListener('click', () => {
+    const mapEl = el('store-map');
+    const scroll = mapEl.parentElement;
+    mapEl.classList.toggle('map-3d');
+    el('btn-3d').classList.toggle('active');
+    scroll.style.overflow = mapEl.classList.contains('map-3d') ? 'visible' : '';
+  });
 
   // Advanced settings toggle
   el('toggle-advanced').addEventListener('click', () => {
